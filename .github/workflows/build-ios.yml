@@ -1,0 +1,47 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Install XcodeGen
+      run: brew install xcodegen
+      
+    - name: Generate Xcode Project
+      run: xcodegen generate
+
+    - name: Build Unsigned IPA
+      run: |
+        xcodebuild clean build \
+          -project Portfolio.xcodeproj \
+          -scheme Portfolio \
+          -configuration Release \
+          -sdk iphoneos \
+          CODE_SIGNING_ALLOWED=NO \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGN_IDENTITY="" \
+          EXPANDED_CODE_SIGN_IDENTITY="" \
+          EXPANDED_CODE_SIGN_IDENTITY_NAME="" \
+          PROVISIONING_PROFILE_SPECIFIER="" \
+          CODE_SIGN_ENTITLEMENTS="" \
+          SYMROOT="$(PWD)/build" \
+          OBJROOT="$(PWD)/build"
+
+        mkdir -p build/Payload
+        cp -r build/Release-iphoneos/Portfolio.app build/Payload/
+        cd build
+        zip -r Portfolio.ipa Payload
+
+    - name: Upload IPA Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: Portfolio-IPA
+        path: build/Portfolio.ipa
